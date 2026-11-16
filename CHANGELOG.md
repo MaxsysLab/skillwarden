@@ -6,6 +6,13 @@ All notable changes to SkillWarden are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-16
+
+A security fix, described in advisory
+[GHSA-9xqx-hxmg-w65g](https://github.com/MaxsysLab/skillwarden/security/advisories/GHSA-9xqx-hxmg-w65g).
+If you use 1.0.0 as a gate, move to this version, and scan again any skill that
+1.0.0 passed and that holds a folder named `.git`.
+
 ### Fixed
 
 - A folder named `.git` was passed over without a word. In 1.0.0 the scanner left out
