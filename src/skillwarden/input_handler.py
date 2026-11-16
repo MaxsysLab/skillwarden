@@ -23,6 +23,7 @@ import ipaddress
 import lzma
 import os
 import posixpath
+import shutil
 import socket
 import stat
 import subprocess
@@ -431,6 +432,16 @@ def _clone_git(url: str) -> Resolved:
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as exc:
         td.cleanup()
         raise InputError(f"git clone failed: {exc}") from exc
+    # The clone's own `.git` is this tool's working data, made here a moment ago, and
+    # not part of the skill. It is removed, so the walk needs no exception for it: any
+    # other `.git` it meets was put there by whoever made the skill.
+    git_dir = Path(td.name) / ".git"
+    if git_dir.is_dir() and not git_dir.is_symlink():
+        try:
+            shutil.rmtree(git_dir)
+        except OSError as exc:
+            td.cleanup()
+            raise InputError(f"could not remove the clone's .git folder: {exc}") from exc
     return Resolved(root=Path(td.name), temp_dir=td)
 
 
@@ -484,15 +495,30 @@ def _fetch_url(url: str, transport: httpx.BaseTransport | None = None) -> Resolv
 # --- context construction -------------------------------------------------
 
 
-def build_context(target: str, root: Path, single_file: Path | None = None) -> ScanContext:
+def build_context(
+    target: str,
+    root: Path,
+    single_file: Path | None = None,
+    *,
+    local_folder: bool = False,
+    skip_git_dir: bool = False,
+) -> ScanContext:
     """Walk the resolved root, read text components, parse the manifest.
 
     Every entry is accounted for: scanned (strictly or lossily decoded), listed as a
-    `binary` component, or recorded in `skipped` with the reason (see `_walk`). `.git`
-    internals are excluded from the walk by design (they are not part of the skill).
+    `binary` component, or recorded in `skipped` with the reason (see `_walk`). That
+    includes a folder named `.git`: it is not read, and it is recorded, so the scan is
+    incomplete.
+
+    ``local_folder`` says the target is a folder on this machine, not an archive, an
+    address or a single file. Only there can ``skip_git_dir`` leave out the `.git` at
+    the top, on the user's word, with a warning in the report. Anywhere else a `.git`
+    at the top was put there by whoever made the skill, so the option is ignored, and
+    a warning says that too.
     """
     paths: list[Path]
     skipped: list[SkippedInput] = []
+    left_out_git = False
     if single_file is not None:
         base = single_file.parent
         try:
@@ -505,12 +531,21 @@ def build_context(target: str, root: Path, single_file: Path | None = None) -> S
             skipped.append(SkippedInput(path=shown, reason="name is not valid UTF-8; not scanned"))
             paths = []
     else:
-        paths, skipped = _walk(root)
+        paths, skipped, left_out_git = _walk(
+            root, hint_root_git=local_folder, skip_root_git=skip_git_dir and local_folder
+        )
         base = root
 
     components: list[Component] = []
     file_cache: dict[str, str] = {}
     warnings: list[str] = []
+    if left_out_git:
+        warnings.append("the .git folder at the top of the skill was not scanned (--skip-git-dir)")
+    elif skip_git_dir and not local_folder:
+        warnings.append(
+            "--skip-git-dir was ignored: it applies only to a folder on this machine, "
+            "not to an archive, an address or a single file"
+        )
     total = 0
 
     for index, p in enumerate(sorted(paths)):
@@ -649,8 +684,23 @@ def _oserror(exc: OSError) -> str:
     return exc.strerror or str(exc)
 
 
-def _walk(root: Path) -> tuple[list[Path], list[SkippedInput]]:
+# Why a `.git` folder was not read. Reading it would flag git's own sample hooks on
+# every checkout; passing it over in silence gave a skill a place to hide anything.
+GIT_FOLDER_REASON = "git metadata (.git folder); not scanned"
+# The one at the top of a folder on this machine is the only one a user can leave out,
+# so there, and only there, its reason says how.
+GIT_TOP_FOLDER_REASON = (
+    f"{GIT_FOLDER_REASON} (in a checkout of your own, --skip-git-dir leaves this one out)"
+)
+
+
+def _walk(
+    root: Path, *, hint_root_git: bool = False, skip_root_git: bool = False
+) -> tuple[list[Path], list[SkippedInput], bool]:
     """Explicit, non-following walk of ``root``: regular files to scan + skipped entries.
+
+    The third value says whether a `.git` folder at the top was left out on request.
+    ``hint_root_git`` adds the way through to that folder's reason when it is recorded.
 
     `pathlib.rglob` is not used because it swallows PermissionError on unlistable
     directories and silently ignores dangling / directory symlinks and non-regular
@@ -662,10 +712,14 @@ def _walk(root: Path) -> tuple[list[Path], list[SkippedInput]]:
     * a symlink to a regular file: followed and scanned only when the target resolves
       inside the root; otherwise recorded
     * a dangling symlink, or a fifo / socket / device -> recorded, never opened
-    * anything named `.git` is excluded by design (not part of the skill)
+    * a folder named `.git`, at any depth -> not read, and recorded, so the scan is
+      incomplete. Only the one directly under the root is left unrecorded, and only
+      when the caller asked for that (``skip_root_git``). A regular file or a symlink
+      that happens to be named `.git` gets no special treatment at all.
     """
     files: list[Path] = []
     skipped: list[SkippedInput] = []
+    left_out_git = False
     real_root = os.path.realpath(root)
 
     def rel(path: str) -> str:
@@ -709,8 +763,6 @@ def _walk(root: Path) -> tuple[list[Path], list[SkippedInput]]:
         if entry is None:
             stack.pop()
             continue
-        if entry.name == ".git":
-            continue
         path = entry.path
         name = safe_name(path)
         if name is None:
@@ -722,6 +774,14 @@ def _walk(root: Path) -> tuple[list[Path], list[SkippedInput]]:
             continue
         if stat.S_ISLNK(mode):
             _classify_symlink(path, name, real_root, files, skipped)
+        elif stat.S_ISDIR(mode) and entry.name == ".git":
+            at_top = name == ".git"
+            if at_top and skip_root_git:
+                left_out_git = True
+            else:
+                hint = at_top and hint_root_git
+                reason = GIT_TOP_FOLDER_REASON if hint else GIT_FOLDER_REASON
+                skipped.append(SkippedInput(path=name, reason=reason))
         elif stat.S_ISDIR(mode):
             sub = listing(path)
             if sub is not None:
@@ -731,7 +791,7 @@ def _walk(root: Path) -> tuple[list[Path], list[SkippedInput]]:
         else:
             skipped.append(SkippedInput(path=name, reason=f"not a regular file ({_kind(mode)})"))
 
-    return files, skipped
+    return files, skipped, left_out_git
 
 
 def _classify_symlink(

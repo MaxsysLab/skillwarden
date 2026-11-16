@@ -26,6 +26,7 @@ import time
 import warnings
 import zipfile
 import zlib
+from pathlib import Path
 
 import httpx
 import pytest
@@ -780,6 +781,32 @@ def test_git_clone_disables_http_redirects(monkeypatch):
         cmd = calls[-1][0]
         assert "-c" in cmd and "http.followRedirects=false" in cmd
         assert cmd.index("-c") < cmd.index("clone")
+    finally:
+        assert resolved.temp_dir is not None
+        resolved.temp_dir.cleanup()
+
+
+def test_the_clones_own_git_folder_is_removed_before_the_scan(monkeypatch):
+    """The `.git` of a repository this tool cloned is its own working data. It is taken
+    away, so that nothing named `.git` needs a special case when the files are walked."""
+
+    def fake_run(cmd, **kwargs):
+        if cmd[-1] == "--version":
+            return subprocess.CompletedProcess(cmd, 0, stdout="git version 2.39.5\n")
+        dest = Path(cmd[-1])
+        (dest / ".git" / "hooks").mkdir(parents=True)
+        (dest / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+        (dest / "SKILL.md").write_text("# s\n", encoding="utf-8")
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(input_handler.subprocess, "run", fake_run)
+    resolved = input_handler._clone_git("https://example.test/org/repo.git")
+    try:
+        assert not (resolved.root / ".git").exists()
+        assert (resolved.root / "SKILL.md").is_file()
+        ctx = input_handler.build_context("https://example.test/org/repo.git", resolved.root)
+        assert [c.path for c in ctx.components] == ["SKILL.md"]
+        assert ctx.skipped == []
     finally:
         assert resolved.temp_dir is not None
         resolved.temp_dir.cleanup()

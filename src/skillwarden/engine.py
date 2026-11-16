@@ -12,7 +12,8 @@ provider is unavailable, errors, returns malformed output, or could not be shown
 whole skill; an analyzer failure (a known-vulnerability lookup that could not be made counts as
 one); or any input file the input stage had to skip — each makes the result
 ``incomplete`` (the CLI then exits 2). A part skipped on request (``use_llm=False``,
-``use_osv=False``) was not requested, so the rest can still be complete. Static
+``use_osv=False``, or the `.git` folder at the top of a local folder with
+``skip_git_dir=True``) was not requested, so the rest can still be complete. Static
 findings are still reported, but never as a clearance.
 """
 
@@ -41,6 +42,7 @@ def scan(
     *,
     use_llm: bool = True,
     use_osv: bool = True,
+    skip_git_dir: bool = False,
     baseline: Baseline | None = None,
     provider_name: str = constants.PROVIDER,
 ) -> ScanResult:
@@ -62,7 +64,15 @@ def scan(
     try:
         # 2. Build the shared context. Any file it could not scan is recorded, and makes
         #    the scan incomplete: every analyzer below saw partial input.
-        ctx = build_context(input_path, resolved.root, single_file=single_file)
+        #    A target that needed no temporary folder and is not one file is a folder on
+        #    this machine: the only kind where the user may leave out the top `.git`.
+        ctx = build_context(
+            input_path,
+            resolved.root,
+            single_file=single_file,
+            local_folder=resolved.temp_dir is None and single_file is None,
+            skip_git_dir=skip_git_dir,
+        )
         warnings.extend(ctx.warnings)
         for skipped in ctx.skipped:
             errors.append(f"input skipped: {skipped.path}: {skipped.reason}")
