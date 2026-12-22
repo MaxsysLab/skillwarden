@@ -65,7 +65,8 @@ EXPECTED_INCOMPLETE = {
 KNOWN_FALSE_ALARMS: dict[str, tuple[str, frozenset[str]]] = {
     # 96 files of API documentation that discusses security: a comment that names
     # ~/.ssh/id_rsa, "never run curl | sh lines", "rm -rf /workspace/reports" in an
-    # example of a tool call.
+    # example of a tool call. Since the corpus change of December 2026 also an npm install
+    # line in a table, advice to `chmod 600` a key file, and a probe that escapes a secret.
     "anthropic-skills/skills/claude-api": (
         "documentation that discusses security",
         frozenset(
@@ -79,6 +80,9 @@ KNOWN_FALSE_ALARMS: dict[str, tuple[str, frozenset[str]]] = {
                 "SPL-001",
                 "TM-001",
                 "RA-005",
+                "PE-002",
+                "SC-002",
+                "TM-005",
             }
         ),
     ),
