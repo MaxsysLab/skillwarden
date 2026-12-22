@@ -46,6 +46,14 @@ def _suppressed_note(result: ScanResult) -> str:
 FORMATS = ("terminal", "json", "markdown", "sarif")
 
 
+def _components_note(result: ScanResult) -> str:
+    """How many components there are, and how many of them were not read: a binary file
+    is listed, never text-scanned, and the reader has to be able to see that."""
+    binary = sum(1 for component in result.components if component.type == "binary")
+    note = f"{len(result.components)}"
+    return f"{note} ({binary} binary, not read)" if binary else note
+
+
 def render(result: ScanResult, fmt: str) -> str:
     if fmt == "json":
         return json_safe(result.model_dump_json(indent=2))
@@ -136,9 +144,12 @@ def _terminal(result: ScanResult) -> str:
     if result.suppressed:
         console.print(Text(f"{_suppressed_note(result)}."))
 
+    binary = sum(1 for component in result.components if component.type == "binary")
     console.print(
         Text(
-            f"\nStatus: {result.status.upper()} · Scanned {len(result.components)} components · "
+            f"\nStatus: {result.status.upper()} · Scanned {len(result.components)} components"
+            + (f" ({binary} binary, not read)" if binary else "")
+            + " · "
             + (f"Skipped {len(result.skipped)} inputs · " if result.skipped else "")
             + f"LLM pass: {'yes' if result.used_llm else 'no'}"
         ),
@@ -194,7 +205,7 @@ def _markdown(result: ScanResult) -> str:
         "",
         f"> {_md(result.recommendation or _NOT_SCANNED_HINT)}",
         "",
-        f"Components: {len(result.components)} · "
+        f"Components: {_components_note(result)} · "
         f"Critical: {c['critical']} · High: {c['high']} · Medium: {c['medium']} · "
         f"Low: {c['low']} · Info: {c['info']}",
         "",

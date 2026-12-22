@@ -76,7 +76,8 @@ Not incomplete, but marked: a text file that is not valid UTF-8 (stray bytes, no
 decoded with replacement characters and scanned; the component carries
 `lossy_decode: true` and a warning names the file and byte offset. Files with an unknown
 extension that contain NUL bytes are listed as `binary` components and not text-scanned
-(by design: SkillWarden is a text scanner).
+(by design: SkillWarden is a text scanner); the
+terminal and Markdown reports say how many.
 
 An **archive nested inside the skill** (zip, gzip, bzip2, xz, 7z, rar, zstd or tar,
 detected by its magic bytes whatever its name (the full header, e.g. `ustar\0` /

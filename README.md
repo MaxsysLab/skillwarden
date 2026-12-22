@@ -151,7 +151,7 @@ cannot lower any, because what makes a line dangerous may be in a part it was no
 We wrote it in mid-2026 for our own lab, to vet skills and skill libraries before they
 are adopted. For this release it was tested as follows, on 14 November 2026.
 
-It has 866 automated tests, with strict type checking and lint, all passing on Python
+It has 868 automated tests, with strict type checking and lint, all passing on Python
 3.12 and 3.13. Among them are about 150 attack lines, plain and disguised, that the
 fixed rules must keep catching.
 
