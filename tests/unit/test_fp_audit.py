@@ -771,3 +771,24 @@ def test_a_listed_rule_that_stopped_firing_is_pointed_out(tmp_path, monkeypatch,
     assert code == 0
     assert f"No longer firing at high or critical in {KNOWN}; shorten its list:" in output
     assert "TM-001" in output and "SC-001" not in output.split("shorten its list:")[1]
+
+
+def test_a_cached_source_at_another_commit_fails_the_audit(tmp_path, monkeypatch):
+    """The exception list was read against one commit; another one is not audited as it."""
+    monkeypatch.setattr(fp_audit, "PINNED_COMMITS", {"pinned": "a" * 40})
+    monkeypatch.setattr(fp_audit, "clone_incomplete_reason", lambda dest: None)
+    monkeypatch.setattr(fp_audit.subprocess, "run", _no_network)
+    skill = tmp_path / "pinned" / "one"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("# one\n", encoding="utf-8")
+    git = tmp_path / "pinned" / ".git"
+    git.mkdir()
+    (git / "HEAD").write_text("b" * 40 + "\n", encoding="utf-8")
+
+    _, failures = fp_audit.ensure_corpus(tmp_path, fetch=False)
+    assert len(failures) == 1
+    assert "not the pinned" in failures[0]
+
+    (git / "HEAD").write_text("a" * 40 + "\n", encoding="utf-8")
+    _, failures = fp_audit.ensure_corpus(tmp_path, fetch=False)
+    assert failures == []

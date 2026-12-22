@@ -5,7 +5,7 @@ on:
   pull_request:
   schedule:
     # Weekly: the dependency audit, and the false-positive audit against the benign
-    # skills as they are published that day. Mondays 03:50 UTC.
+    # skills at the commit pinned in scripts/fp_audit.py. Mondays 03:50 UTC.
     - cron: "50 3 * * 1"
   # Run the weekly audits on demand.
   workflow_dispatch:

@@ -26,7 +26,7 @@ typecheck: ## Static type check
 	uv run mypy src
 
 scan-demo: ## Scan the bundled malicious fixture
-	uv run skillwarden scan tests/fixtures/malicious_skill --no-llm
+	uv run skillwarden scan tests/fixtures/malicious_skill --no-llm --fail-on none
 
 audit: ## Offline false-positive audit of the cached corpus (no network; fails on any benign CRITICAL)
 	uv run python scripts/fp_audit.py

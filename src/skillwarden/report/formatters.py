@@ -30,6 +30,19 @@ def _location(f: Finding) -> str:
     return f"{f.file}:{f.line}" if f.line else f.file
 
 
+def _nothing_scanned(result: ScanResult) -> bool:
+    """No file was examined, so there is no score to show: a 0 would read as clean."""
+    return not (result.components or result.findings or result.suppressed)
+
+
+_NOT_SCANNED_HINT = "Nothing was scanned. See the errors below."
+
+
+def _suppressed_note(result: ScanResult) -> str:
+    n = len(result.suppressed)
+    return f"{n} finding{'' if n == 1 else 's'} suppressed by baseline"
+
+
 FORMATS = ("terminal", "json", "markdown", "sarif")
 
 
@@ -89,17 +102,21 @@ def _terminal(result: ScanResult) -> str:
         loc_w = max(len("Location"), *(r[3].cell_len for r in rows))
         width = max(width, sev_w + rule_w + loc_w + _FINDING_MIN + _TABLE_CHROME)
     console = Console(record=True, width=width, file=io.StringIO())
+    if _nothing_scanned(result):
+        border = "yellow"
+        headline = Text(" NOT SCANNED ", style="bold yellow")
+    else:
+        border = style.split()[-1] if " " in style else style
+        headline = Text.assemble(
+            (f" {label.value.upper()} ", style),
+            "  risk score ",
+            (f"{result.risk_score}/100", "bold"),
+        )
     console.print(
         Panel(
-            Text.assemble(
-                (f" {label.value.upper()} ", style),
-                "  risk score ",
-                (f"{result.risk_score}/100", "bold"),
-                "\n\n",
-                _t(result.recommendation),
-            ),
+            Text.assemble(headline, "\n\n", _t(result.recommendation or _NOT_SCANNED_HINT)),
             title=title,
-            border_style=style.split()[-1] if " " in style else style,
+            border_style=border,
         )
     )
 
@@ -116,6 +133,8 @@ def _terminal(result: ScanResult) -> str:
         console.print(Text("No findings (scan incomplete).", style="yellow"))
     else:
         console.print(Text("No findings.", style="green"))
+    if result.suppressed:
+        console.print(Text(f"{_suppressed_note(result)}."))
 
     console.print(
         Text(
@@ -162,13 +181,18 @@ def _md_code(text: str, *, in_table: bool = False) -> str:
 
 def _markdown(result: ScanResult) -> str:
     c = result.counts
+    verdict = (
+        "**Risk:** NOT SCANNED"
+        if _nothing_scanned(result)
+        else f"**Risk:** {result.severity_label.value.upper()} "
+        f"· **Score:** {result.risk_score}/100"
+    )
     out = [
         f"# SkillWarden Report: {_md_code(result.target)}",
         "",
-        f"**Status:** {result.status.upper()} · **Risk:** {result.severity_label.value.upper()} "
-        f"· **Score:** {result.risk_score}/100",
+        f"**Status:** {result.status.upper()} · {verdict}",
         "",
-        f"> {_md(result.recommendation)}",
+        f"> {_md(result.recommendation or _NOT_SCANNED_HINT)}",
         "",
         f"Components: {len(result.components)} · "
         f"Critical: {c['critical']} · High: {c['high']} · Medium: {c['medium']} · "
@@ -191,6 +215,8 @@ def _markdown(result: ScanResult) -> str:
             "Inconclusive: scan incomplete" if result.status == "incomplete" else "No findings"
         )
         out.append(f"| – | – | – | {summary} | – |")
+    if result.suppressed:
+        out.extend(["", f"{_suppressed_note(result)}."])
     if result.errors:
         out.extend(["", "## Errors", *[f"- {_md(error)}" for error in result.errors]])
     if result.skipped:
