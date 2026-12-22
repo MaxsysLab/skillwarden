@@ -8,6 +8,8 @@ All notable changes to SkillWarden are recorded here. The format follows
 
 ### Changed
 
+- The terminal and Markdown reports say how many files are binary and were not read.
+  Exit codes, JSON and SARIF are unchanged.
 - The false-positive audit reads Anthropic's skills at a pinned commit, so a change
   there no longer fails the weekly run by itself.
 - The terminal and Markdown reports say how many findings a baseline suppressed.

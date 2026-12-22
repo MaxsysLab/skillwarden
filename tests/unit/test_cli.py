@@ -172,3 +172,15 @@ def test_nothing_scanned_is_not_reported_as_a_score(tmp_path, fmt, target):
     assert result.exit_code == 2
     assert "NOT SCANNED" in result.output
     assert "/100" not in result.output
+
+
+@pytest.mark.parametrize("fmt", ["terminal", "markdown"])
+def test_report_says_how_many_binary_files_were_not_read(tmp_path, fmt):
+    """A binary is listed, not read. A report that only counts it as scanned hides that."""
+    (tmp_path / "SKILL.md").write_text("---\nname: notes\ndescription: Notes.\n---\n", "utf-8")
+    args = ["scan", str(tmp_path), "--no-llm", "--format", fmt]
+    assert "not read" not in CliRunner().invoke(app, args).output
+
+    # Not valid UTF-8, as real programs are not.
+    (tmp_path / "tool.bin").write_bytes(b"\x7fELF\x00\xff\xfe\x00")
+    assert "(1 binary, not read)" in CliRunner().invoke(app, args).output
