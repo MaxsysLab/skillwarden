@@ -6,7 +6,7 @@ All notable changes to SkillWarden are recorded here. The format follows
 
 ## [Unreleased]
 
-## [1.0.1] - 2026-11-16
+## [1.0.1] - 2026-12-22
 
 A security fix, described in advisory
 [GHSA-9xqx-hxmg-w65g](https://github.com/MaxsysLab/skillwarden/security/advisories/GHSA-9xqx-hxmg-w65g).
