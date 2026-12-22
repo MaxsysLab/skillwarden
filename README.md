@@ -91,10 +91,12 @@ stricter gate, or `--fail-on none` to always get 0 or 2.
 
 An incomplete scan still shows whatever it found, and says what it could not do. Treat
 it as "not cleared", whatever the score. The usual causes are a file over the size
-limit, an archive inside the skill, a file that cannot be read, the AI pass having no
-model to call, and the vulnerability lookup having no network. Each has a way through:
-`--no-llm` for a scan without the AI pass, `--no-osv` for a scan without the lookup.
-Both are stated in the report, so a reader knows what was not checked.
+limit, an archive inside the skill, a `.git` folder, a file that cannot be read, the AI
+pass having no model to call, and the vulnerability lookup having no network. Three of
+them have a way through: `--no-llm` for a scan without the AI pass, `--no-osv` for a
+scan without the lookup, and `--skip-git-dir` to leave out the `.git` folder at the top
+of a checkout of your own. Each is stated in the report, so a reader knows what was not
+checked.
 
 The labels are critical, high, medium, low and info. Many small findings can raise a
 label one step above the most serious single finding, and no further: a pile of medium
@@ -170,8 +172,9 @@ What we have not tried: the Anthropic API backend with a real key, and a real Ol
 server (it was tested against a stand-in). If you use one of those, a first scan of
 the bundled samples will tell you whether it works for you.
 
-Its known limits are stated. Archives inside a skill are not unpacked, and files over
-2 MiB are not read; in both cases the scan says so and is incomplete. The fixed rules
+Its known limits are stated. Archives inside a skill are not unpacked, files over
+2 MiB are not read, and a `.git` folder is not read; in each case the scan says so and
+is incomplete. The fixed rules
 read text and cannot weigh intent. And a file with one very long line of the right
 words can make a scan slow: a script holding a single 80,000-character line took 13
 seconds here, and the time grows about four-fold each time the line doubles. The

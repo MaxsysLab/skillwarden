@@ -48,6 +48,13 @@ def scan_cmd(
     no_osv: bool = typer.Option(
         False, "--no-osv", help="Skip the live known-vulnerability (OSV) lookup."
     ),
+    skip_git_dir: bool = typer.Option(
+        False,
+        "--skip-git-dir",
+        help="For a checkout of your own: leave out the .git folder at the top of a local "
+        "folder, and say so in the report. Ignored for a zip, an address or a single "
+        "file. Without this, a .git folder makes the scan incomplete.",
+    ),
     baseline: str | None = typer.Option(
         None, "--baseline", "-b", help="Baseline YAML for suppression."
     ),
@@ -76,7 +83,9 @@ def scan_cmd(
         # other unresolved input (never 1, which means "findings over the threshold").
         err.print(Text(visible(f"Error: {exc}"), style="red"))
         raise typer.Exit(2) from exc
-    result = scan(target, use_llm=not no_llm, use_osv=not no_osv, baseline=bl)
+    result = scan(
+        target, use_llm=not no_llm, use_osv=not no_osv, skip_git_dir=skip_git_dir, baseline=bl
+    )
 
     body = render(result, fmt)
     if output:

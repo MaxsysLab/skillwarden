@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "skillwarden"
-version = "1.0.0"
+version = "1.0.1"
 description = "A security scanner for AI agent skills. Reads a skill before you install it and reports what it finds. Small enough to read, and it never calls a partial scan a pass."
 readme = "README.md"
 requires-python = ">=3.12,<3.14"

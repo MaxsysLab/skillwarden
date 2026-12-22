@@ -6,6 +6,36 @@ All notable changes to SkillWarden are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-22
+
+A security fix, described in advisory
+[GHSA-9xqx-hxmg-w65g](https://github.com/MaxsysLab/skillwarden/security/advisories/GHSA-9xqx-hxmg-w65g).
+If you use 1.0.0 as a gate, move to this version, and scan again any skill that
+1.0.0 passed and that holds a folder named `.git`.
+
+### Fixed
+
+- A folder named `.git` was passed over without a word. In 1.0.0 the scanner left out
+  every entry of that name, at any depth, and still reported the scan complete. A skill
+  could keep a script at `vendor/.git/setup.sh`, tell the agent to run it, and scan as
+  complete, info, exit 0, as a folder and as a zip. That broke the promise that a
+  partial scan is never called a pass. A `.git` folder is still not read, but now it is
+  always recorded under `skipped`, and the scan is incomplete (exit 2). A file or a
+  symlink named `.git` is treated like any other file or symlink.
+
+### Added
+
+- `--skip-git-dir`, for scanning a checkout of your own. It leaves out the `.git`
+  folder at the top of a folder on your machine, and only that one, and the report
+  carries a warning that says so. It is ignored for a zip, an address or a single
+  file, where a `.git` folder at the top is not yours, and the report says that too.
+
+### Changed
+
+- A scan of a folder that is a git checkout is now incomplete unless `--skip-git-dir`
+  is given. A scan by git address is not affected: SkillWarden removes its own clone's
+  `.git` folder before it reads the files.
+
 ## [1.0.0] - 2026-11-14
 
 The first public release.

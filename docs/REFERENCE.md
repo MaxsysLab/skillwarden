@@ -50,16 +50,33 @@ dropped files also under `skipped`, in every output format: JSON, SARIF
   explicit stack, so a tree deeper than the interpreter's recursion limit still ends in
   a complete or honestly incomplete report; an entry whose path exceeds the OS limit is
   recorded as unreadable (`File name too long`).
-- **There was nothing to scan.** An empty directory (or one whose only entries are
-  `.git` internals) is never reported as a clean pass. A single-file target whose name
-  is not valid UTF-8 is recorded as skipped, like the same name inside a directory.
+- **The skill holds a `.git` folder.** A folder named `.git`, at any depth, is not read:
+  git's own files are not part of a skill, and reading them rates an ordinary checkout
+  medium on the sample hooks git puts there. It is never passed over in silence either,
+  because a folder of that name is a place to keep a script that the skill then tells
+  the agent to run. Each one is recorded under `skipped` as
+  `git metadata (.git folder); not scanned`. For a checkout of your own,
+  `--skip-git-dir` leaves out the `.git` folder at the top of the skill, and only that
+  one; the report then carries a warning that says so. A `.git` folder anywhere deeper
+  still makes the scan incomplete, with or without the option. The option applies only
+  when the target is a folder on this machine. In a zip, a `.git` folder at the top was
+  put there by whoever made the zip, so the option is ignored there, as it is for an
+  address or a single file, and a warning says that it was. A regular file named
+  `.git` is scanned like any other file, and a symlink named `.git` is handled like any
+  other symlink. When SkillWarden clones a repository itself, it removes its own
+  clone's `.git` folder before the scan, so a scan by address is not incomplete for
+  this reason.
+- **There was nothing to scan.** An empty directory is never reported as a clean pass,
+  and neither is one that holds only a `.git` folder, with or without `--skip-git-dir`.
+  A single-file target whose name is not valid UTF-8 is recorded as skipped, like the
+  same name inside a directory.
 - **An analyzer failed**, or no analyzers are registered.
 
 Not incomplete, but marked: a text file that is not valid UTF-8 (stray bytes, no NUL) is
 decoded with replacement characters and scanned; the component carries
 `lossy_decode: true` and a warning names the file and byte offset. Files with an unknown
 extension that contain NUL bytes are listed as `binary` components and not text-scanned
-(by design: SkillWarden is a text scanner). `.git/` internals are never walked.
+(by design: SkillWarden is a text scanner).
 
 An **archive nested inside the skill** (zip, gzip, bzip2, xz, 7z, rar, zstd or tar,
 detected by its magic bytes whatever its name (the full header, e.g. `ustar\0` /
