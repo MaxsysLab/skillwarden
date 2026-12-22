@@ -51,6 +51,9 @@ You need Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/).
    uv sync
    ```
 
+   SkillWarden is not published on PyPI. The package named `skill-warden` there is a
+   different project.
+
 2. Scan the hostile sample that ships with it, to see what a bad result looks like:
 
    ```bash
@@ -74,6 +77,9 @@ You need Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/).
    ```bash
    uv run skillwarden scan path/to/your-skill --no-llm
    ```
+
+   A GitHub or GitLab address must be the repository itself. For one folder, clone it
+   and point at the folder.
 
 `--no-llm` keeps to the fixed rules, which need no account and no key. Leave it off to
 add the AI pass; see [The AI pass](#the-ai-pass) for what that needs.
@@ -105,17 +111,24 @@ critical.
 
 ## Using it as a gate
 
-In a CI job or an install script, let the exit code decide:
+In a CI job or an install script, install the command once, so that it runs from any
+folder:
 
 ```bash
-uv run skillwarden scan ./skills/new-skill --no-llm --format sarif --output scan.sarif
+uv tool install git+https://github.com/MaxsysLab/skillwarden.git
+```
+
+Then let the exit code decide:
+
+```bash
+skillwarden scan ./skills/new-skill --no-llm --format sarif --output scan.sarif
 ```
 
 A skill you have reviewed and accepted can keep its known findings in a baseline file,
 so the gate fails only on something new:
 
 ```bash
-uv run skillwarden scan ./skills/new-skill --no-llm --baseline accepted.yaml
+skillwarden scan ./skills/new-skill --no-llm --baseline accepted.yaml
 ```
 
 The baseline format, every reason a scan can be incomplete, what is refused and why,
@@ -138,7 +151,7 @@ cannot lower any, because what makes a line dangerous may be in a part it was no
 We wrote it in mid-2026 for our own lab, to vet skills and skill libraries before they
 are adopted. For this release it was tested as follows, on 14 November 2026.
 
-It has 778 automated tests, with strict type checking and lint, all passing on Python
+It has 845 automated tests, with strict type checking and lint, all passing on Python
 3.12 and 3.13. Among them are about 150 attack lines, plain and disguised, that the
 fixed rules must keep catching.
 

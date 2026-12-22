@@ -6,6 +6,17 @@ All notable changes to SkillWarden are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The terminal and Markdown reports say how many findings a baseline suppressed.
+- When nothing at all was scanned, the terminal and Markdown reports say `NOT SCANNED`
+  in place of a score. Exit codes, JSON and SARIF are as before.
+- The README says how to install the command for use from any folder or in CI, which
+  GitHub and GitLab addresses can be scanned, and that SkillWarden is not on PyPI.
+- `docs/REFERENCE.md` describes the baseline file and gives the right default for
+  `SKILLWARDEN_LLM_MAX_TOKENS`.
+- `make scan-demo` no longer ends in an error.
+
 ## [1.0.1] - 2026-12-22
 
 A security fix, described in advisory
