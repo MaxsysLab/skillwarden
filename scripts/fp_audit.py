@@ -45,6 +45,11 @@ from skillwarden.models import Severity  # noqa: E402
 DEFAULT_CORPUS = REPO / ".audit-corpus"
 # Known-benign, trusted sources. Add more (incl. community collections) over time.
 BENIGN_SOURCES = [("anthropic-skills", "https://github.com/anthropics/skills")]
+# The commit of each source that the audit reads: the one whose findings were read and
+# listed in KNOWN_FALSE_ALARMS. A change upstream then cannot fail the gate by itself.
+# To move on: change the commit here, run `make audit-fetch` on a fresh corpus, and read
+# every new finding before it is listed.
+PINNED_COMMITS = {"anthropic-skills": "c82f95bc9d46711013adb11f692bcd915f559ce0"}
 # Corpus skills that cannot be scanned to completion, by design, and why: every reason
 # the scan gives must contain this text. Such a skill is reported and not counted as a
 # failure; any other incomplete scan still fails the audit. Keep this list short and
@@ -61,7 +66,7 @@ EXPECTED_INCOMPLETE = {
 # new false alarm. Each entry is a false alarm waiting for a rule to be made more
 # precise, with tests in both directions and a second pair of eyes. When an entry stops
 # rating critical, or a listed rule stops firing, the audit says so; shorten the list.
-# (Rules, not lines: the corpus is the skills as published that day, and lines move.)
+# (Rules, not lines: the pinned commit moves from time to time, and lines move.)
 KNOWN_FALSE_ALARMS: dict[str, tuple[str, frozenset[str]]] = {
     # 96 files of API documentation that discusses security: a comment that names
     # ~/.ssh/id_rsa, "never run curl | sh lines", "rm -rf /workspace/reports" in an
@@ -205,23 +210,25 @@ def ensure_corpus(corpus: Path, fetch: bool) -> tuple[list[Path], list[str]]:
                     prefix=".fp-audit-clone-", dir=corpus.parent
                 ) as td:
                     staged = Path(td) / name
-                    subprocess.run(
-                        [
-                            "git",
-                            # A redirecting remote is refused, never followed to another host.
-                            "-c",
-                            "http.followRedirects=false",
-                            "clone",
-                            "--depth",
-                            "1",
-                            "--quiet",
-                            url,
-                            str(staged),
-                        ],
-                        check=True,
-                        timeout=180,
-                        env={"GIT_TERMINAL_PROMPT": "0", "PATH": "/usr/bin:/bin"},
-                    )
+                    pin = PINNED_COMMITS.get(name)
+                    # A redirecting remote is refused, never followed to another host.
+                    git = ["git", "-c", "http.followRedirects=false"]
+                    if pin:
+                        at = [*git, "-C", str(staged)]
+                        steps = [
+                            [*git, "init", "--quiet", str(staged)],
+                            [*at, "fetch", "--depth", "1", "--quiet", url, pin],
+                            [*at, "-c", "advice.detachedHead=false", "checkout", "--quiet", pin],
+                        ]
+                    else:
+                        steps = [[*git, "clone", "--depth", "1", "--quiet", url, str(staged)]]
+                    for step in steps:
+                        subprocess.run(
+                            step,
+                            check=True,
+                            timeout=180,
+                            env={"GIT_TERMINAL_PROMPT": "0", "PATH": "/usr/bin:/bin"},
+                        )
                     reason = clone_incomplete_reason(staged)
                     if reason:
                         raise OSError(f"fresh clone failed verification: {reason}")
@@ -240,6 +247,12 @@ def ensure_corpus(corpus: Path, fetch: bool) -> tuple[list[Path], list[str]]:
     for clone in _clones_in(corpus):
         reason = clone_incomplete_reason(clone)
         label = clone.relative_to(corpus).as_posix() if clone != corpus else str(corpus)
+        pin = PINNED_COMMITS.get(label)
+        if not reason and pin and _commit_of(clone) != pin[:12]:
+            reason = (
+                f"at commit {_commit_of(clone)}, not the pinned {pin[:12]}; "
+                f"delete {clone} and fetch again"
+            )
         if reason and label not in reported:
             fetch_failures.append(f"{label}: {reason}")
     skill_dirs = sorted({p.parent for p in corpus.rglob("SKILL.md") if ".git" not in p.parts})

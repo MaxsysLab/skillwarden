@@ -8,6 +8,8 @@ All notable changes to SkillWarden are recorded here. The format follows
 
 ### Changed
 
+- The false-positive audit reads Anthropic's skills at a pinned commit, so a change
+  there no longer fails the weekly run by itself.
 - The terminal and Markdown reports say how many findings a baseline suppressed.
 - When nothing at all was scanned, the terminal and Markdown reports say `NOT SCANNED`
   in place of a score. Exit codes, JSON and SARIF are as before.
